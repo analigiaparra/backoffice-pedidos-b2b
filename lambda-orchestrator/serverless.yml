@@ -1,0 +1,31 @@
+service: lambda-orchestrator
+
+frameworkVersion: "3"
+
+provider:
+  name: aws
+  runtime: nodejs22.x
+  region: ${opt:region, 'us-east-1'}
+  stage: ${opt:stage, 'dev'}
+  memorySize: 256
+  timeout: 15
+  environment:
+    CUSTOMERS_API_BASE: ${env:CUSTOMERS_API_BASE}
+    ORDERS_API_BASE: ${env:ORDERS_API_BASE}
+    OPERATOR_JWT: ${env:OPERATOR_JWT}
+    SERVICE_TOKEN: ${env:SERVICE_TOKEN, ''}
+
+functions:
+  orchestrate:
+    handler: src/handler.orchestrate
+    events:
+      - httpApi:
+          path: /orchestrator/create-and-confirm-order
+          method: post
+
+plugins:
+  - serverless-offline
+
+custom:
+  serverless-offline:
+    httpPort: 3003

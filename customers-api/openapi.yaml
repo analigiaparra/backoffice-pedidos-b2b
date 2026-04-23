@@ -1,0 +1,203 @@
+openapi: 3.0.3
+info:
+  title: Customers API
+  version: 1.0.0
+  description: |
+    API de clientes del Backoffice de Pedidos B2B.
+    Autenticacion: Bearer JWT del operador (POST /auth/login).
+    Endpoint /internal usa Bearer SERVICE_TOKEN.
+
+servers:
+  - url: http://localhost:3001
+
+tags:
+  - name: Auth
+  - name: Customers
+  - name: Internal
+
+paths:
+  /health:
+    get:
+      summary: Health check
+      responses:
+        "200":
+          description: OK
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Login del operador y obtencion de JWT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: { type: string }
+                password: { type: string }
+      responses:
+        "200":
+          description: Token emitido
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token: { type: string }
+                  token_type: { type: string }
+        "401":
+          description: Credenciales invalidas
+
+  /customers:
+    post:
+      tags: [Customers]
+      summary: Crear cliente
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CustomerCreate" }
+      responses:
+        "201":
+          description: Cliente creado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Customer" }
+        "400": { description: Datos invalidos }
+        "409": { description: Email duplicado }
+    get:
+      tags: [Customers]
+      summary: Buscar clientes (cursor pagination)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: query
+          name: search
+          schema: { type: string }
+        - in: query
+          name: cursor
+          schema: { type: string }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        "200":
+          description: Lista
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CustomerList" }
+
+  /customers/{id}:
+    get:
+      tags: [Customers]
+      summary: Detalle de cliente
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Cliente
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Customer" }
+        "404": { description: No encontrado }
+
+    put:
+      tags: [Customers]
+      summary: Actualizar cliente
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CustomerUpdate" }
+      responses:
+        "200":
+          description: Actualizado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Customer" }
+        "404": { description: No encontrado }
+
+    delete:
+      tags: [Customers]
+      summary: Soft-delete cliente
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        "204": { description: Eliminado }
+
+  /internal/customers/{id}:
+    get:
+      tags: [Internal]
+      summary: Detalle de cliente (uso servicio-a-servicio)
+      security: [{ serviceAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Cliente
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Customer" }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    serviceAuth:
+      type: http
+      scheme: bearer
+      description: Bearer SERVICE_TOKEN (token plano, no JWT)
+
+  schemas:
+    Customer:
+      type: object
+      properties:
+        id: { type: integer, example: 1 }
+        name: { type: string, example: "ACME Corp" }
+        email: { type: string, example: "ops@acme.com" }
+        phone: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+
+    CustomerCreate:
+      type: object
+      required: [name, email]
+      properties:
+        name: { type: string }
+        email: { type: string, format: email }
+        phone: { type: string, nullable: true }
+
+    CustomerUpdate:
+      type: object
+      properties:
+        name: { type: string }
+        email: { type: string, format: email }
+        phone: { type: string, nullable: true }
+
+    CustomerList:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Customer" }
+        next_cursor: { type: string, nullable: true }
